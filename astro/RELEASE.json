@@ -1,0 +1,11 @@
+{
+  "release": "astro-viewer-20261208-invert",
+  "backend_version": "0.2.0",
+  "backend_source_commit": "6c6c22f963cc8470c1d51242205dc366425e5011",
+  "comparison_source": "CELLECT historical astro_viewer_sam, frozen 2026-12-08",
+  "parent_scaling_source_revision": "2ec3d6b",
+  "frontend": "frontend/package-lock.json",
+  "javascript": "web/assets/index-qU7W8pzr.js",
+  "javascript_sha256": "017c76799279c1bd3f884538f7dde1513cd6885a1f622a9334febe0e4299158b",
+  "data_policy": "No experiment images, checkpoints, catalogs or credentials in this release. Legacy static attachments are read-only external data."
+}

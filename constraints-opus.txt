@@ -1,0 +1,15 @@
+# Tested installation on Opus: Python 3.11.15; preserve site's CUDA Torch build.
+numpy==2.4.6
+scipy==1.17.1
+astropy==8.0.0
+Pillow==12.2.0
+matplotlib==3.11.0
+zarr==2.18.7
+numcodecs==0.15.1
+photutils==3.0.0
+torch==2.12.1
+torchvision==0.27.1
+tifffile==2026.3.3
+PyYAML==6.0.3
+pandas==3.0.3
+tqdm==4.68.3

@@ -1,0 +1,7 @@
+# One CELLECT runtime, with one pinned set of versions for the on-site baseline.
+-c constraints-opus.txt
+-r legacy/requirements.txt
+tifffile
+PyYAML
+pandas
+tqdm

@@ -1,0 +1,14 @@
+# Shared runtime for all three legacy viewers. Use CELLECT's model environment
+# for inference; no separate, conflicting browser virtualenv is needed.
+numpy
+scipy
+astropy
+Pillow
+matplotlib
+zarr<3
+numcodecs
+photutils
+torch
+torchvision
+# Native SAM lab's SExtractor proposal backend additionally needs the system
+# executable `source-extractor` (or the configured SExtractor executable).

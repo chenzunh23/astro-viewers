@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -euo pipefail
+code=$(cd -- "$(dirname -- "$0")/.." && pwd -P)
+export CELLECT_ROOT=${CELLECT_ROOT:-$(dirname -- "$code")}
+export VIEWER_DATA_ROOT=${VIEWER_DATA_ROOT:-/data/czh23/viewer}
+export PYTHON=${VIEWER_PYTHON:-${PYTHON:-/home/czh23/miniconda3/envs/cellect/bin/python}}
+if [[ ! -x $PYTHON ]]; then PYTHON=$(command -v "$PYTHON" || command -v python3); fi
+export PYTHONDONTWRITEBYTECODE=1
+cmd=${1:-help}; [[ $# == 0 ]] || shift
+case "$cmd" in
+  help|-h|--help)
+    echo 'Usage: viewer/bin/viewer {astro PORT READY_STATUS.json|compare [options]|label|cellect|native|portal|doctor}'
+    echo 'Legacy tools: pass -- before native options (e.g. label -- --root /path/to/zarr).'
+    exit 0 ;;
+  astro)    argv=(bash "$code/astro/serve.sh" "$@") ;;
+  compare)  argv=(bash "$code/astro/compare.sh" "$@") ;;
+  label|cellect|native|portal) argv=("$PYTHON" -B "$code/legacy/launch.py" "$cmd" "$@") ;;
+  doctor)
+    echo "code=$code  data=$VIEWER_DATA_ROOT  python=$PYTHON"
+    git -C "$code" describe --always --dirty --tags
+    "$PYTHON" -c 'import sys; from importlib.metadata import version; print(sys.version.split()[0], *(f"{k}={version(k)}" for k in ("numpy","astropy","Pillow","torch","zarr","photutils","tifffile")))'
+    exit 0 ;;
+  *) echo "Unknown viewer: $cmd" >&2; exit 2 ;;
+esac
+# Avoid per-request logs for pure CLI inspection; other output is tee'd to the array.
+case " $* " in *' --inventory '*|*' --help '*|*' --list-tiles '*|*' --print-command '*) ;; *)
+  if [[ ${VIEWER_AUTO_LOG:-1} != 0 ]]; then
+    logdir=${VIEWER_LOG_DIR:-$VIEWER_DATA_ROOT/logs}; mkdir -p -- "$logdir"
+    logfile="$logdir/${cmd}_$(date +%Y%m%d_%H%M%S)_$$.log"
+    : >>"$logfile"
+    exec > >(tee --output-error=warn -a -- "$logfile") 2>&1
+    echo "log: $logfile"
+  fi ;;
+esac
+exec "${argv[@]}"
