@@ -9,6 +9,7 @@ import { createRoot } from "react-dom/client";
 import { api, jsonResource, viewerUrl } from "./transport";
 import { formalDepth90 } from "./legacy/depth.js";
 import { SamConfig } from "./SamConfig";
+import { InjectionCounts } from "./InjectionCounts";
 import { SamImagePanel } from "./SamImagePanel";
 import { comparisonChoices, comparisonSelection } from "./sam-compare.js";
 import { curveMetrics, firstDownwardCrossing } from "./depth-metrics";
@@ -1504,6 +1505,8 @@ function App() {
                 <SamConfig current={experiment.sam_config} />
                 <p className="muted">青色为 SAM 检出中心与 proposal 椭圆（未匹配 GT）。点击中心查看分数和 mask 参数。FITS 原点在左下角。</p>
               </>
+            ) : experiment?.kind === "injection" && experiment.groups_data?.[group]?.injection_counts ? (
+              <InjectionCounts band={group} counts={experiment.groups_data[group].injection_counts} />
             ) : experiment?.kind === "injection" ? (
               <p className="muted">
                 悬停或点击定位环，查看当前波段的逐源注入通量、AB 星等和 SNR。
