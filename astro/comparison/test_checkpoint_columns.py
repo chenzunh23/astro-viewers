@@ -10,6 +10,33 @@ from epoch_comparison import Case, add_checkpoints, atomic_json, checkpoint_spec
 
 
 class CheckpointColumnsTest(unittest.TestCase):
+    def test_pending_panel_keeps_tile_without_importing_unrelated_resources(self):
+        with TemporaryDirectory() as tmp:
+            product = Path(tmp)
+            case = Case('tile', 'abell', 'F115W', 'sam', {}, None, 'science')
+            base = {'roots': {'images': tmp, 'archive': tmp}, 'resources': {
+                'science': {'root': 'images'}, 'unrelated': {'root': 'archive'}},
+                'experiments': [{'id': 'tile', 'experiment_id': 'tile',
+                    'sam_group_title': 'Abell', 'bands': ['F115W', 'F444W']}],
+                'default_experiment': 'tile'}
+            target = product / 'new'
+            task = {'checkpoint': 'new', 'item': (case, 'original', None, None),
+                    'target': target, 'provenance': {'params': {}}}
+            path = publish(base, [task], {'new': ('sky', 'New · e24', product / 'e24.pt')},
+                           product, comparisons_only=True, pending_targets={target})
+            doc = json.loads(path.read_text())
+            entry, = doc['experiments']
+            panel, = entry['groups_data']['F115W']['panels'].values()
+            self.assertEqual(entry['groups'], ['F115W'])
+            self.assertEqual(panel['image'], 'science')
+            self.assertNotIn('segmentation', panel)
+            self.assertNotIn('unrelated', doc['resources'])
+            self.assertNotIn('archive', doc['roots'])
+            meta = json.loads((product / doc['resources'][panel['metadata']]['relative']).read_text())
+            self.assertEqual(meta['status'], 'pending')
+            self.assertNotIn('n_detections', meta)
+            self.assertFalse((target / 'receipt.json').exists())
+
     def test_order_display_names_and_registered_cache_paths(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)

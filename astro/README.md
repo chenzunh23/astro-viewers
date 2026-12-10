@@ -20,6 +20,10 @@ CUDA_VISIBLE_DEVICES=1 bash viewer/astro/compare.sh --family sky --epoch 21 \
   --tile sam-abell-x+00_y+00-x000_y000 --band F115W --inventory
 ```
 
+For a mixed-epoch comparison (for example e24/e21/e21), supply every column
+with `--checkpoint` and omit `--epoch`. Each column displays the epoch recorded
+in its checkpoint. Supplying `--epoch 21` explicitly validates all three against e21.
+
 Remove `--inventory`, add `--status-file /data/czh23/viewer/astro/my_status.json`
 to evaluate. No `--tile` / `--band` means all catalogued tiles/bands. Run the
 viewer only after the selected status is ready. The served UI is always this

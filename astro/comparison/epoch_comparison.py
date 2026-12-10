@@ -166,7 +166,8 @@ def add_checkpoints(result, specs, family, epoch, allow_missing=False):
                 actual_epoch = None
             if epoch is not None and actual_epoch != epoch:
                 actual = f"e{actual_epoch}" if actual_epoch is not None else "no recorded epoch"
-                raise ValueError(f"{requested}: expected e{epoch}, found {actual}")
+                raise ValueError(f"{requested}: expected e{epoch}, found {actual}. For mixed epochs, "
+                                 "supply each column with --checkpoint and omit --epoch and presets.")
         elif allow_missing and epoch is not None and not requested.exists():
             actual_epoch = epoch
         else:
@@ -520,9 +521,17 @@ def ready(task):
         return False
 
 
-def publish(base, tasks, checkpoint_map, product, *, epoch=21, comparisons_only=False):
+def publish(base, tasks, checkpoint_map, product, *, epoch=21, comparisons_only=False,
+            pending_targets=frozenset()):
     from astro_viewer.catalog import Catalog
     doc = deepcopy(base)
+    if comparisons_only:
+        # Only the selected science frames are inputs from the frozen catalog.
+        images = {task["item"][0].resource for task in tasks} - {None}
+        doc["resources"] = {key: base["resources"][key] for key in images}
+        roots = {item["root"] for item in doc["resources"].values()}
+        doc["roots"] = {key: base["roots"][key] for key in roots}
+        doc["raw_roots"] = []
     doc["roots"]["sam_comparison"] = str(product)
     catalog = Catalog(doc)
     entries = {}
@@ -546,18 +555,25 @@ def publish(base, tasks, checkpoint_map, product, *, epoch=21, comparisons_only=
         variant = {"noisy": "Noisy · group 00", "coadd": "Half coadd", "sam": "原观测"}[case.arm]
         entry["models"][arm] = f"{label} · {variant}" + (" + mock" if source == "mock" else "")
         target = task["target"]
-        meta = cached_metadata(target)
+        pending = target in pending_targets
+        if pending:
+            meta = dict(image={"shape": [512, 512]}, origin=case.ref, catalogs=[],
+                        status="pending", status_label="等待评测", input_source=source)
+        else:
+            meta = cached_metadata(target)
         meta.update(checkpoint=str(cp) if cp else None, inference_parameters=task["provenance"]["params"])
         panel = dict(model=arm, k=1, image=case.resource, run_key=key, run_label=label,
                      input_variant=case.arm, input_source=source)
-        if source == "mock" and cp:
+        if source == "mock" and cp and not pending:
             panel["image"] = resource(target / "science.fits", format="fits")
+        elif source == "mock" and pending:
+            panel["image"] = None
         if meta["status"] == "complete":
             meta["mask_instances"] = resource(target / "instances.npz")
             meta["mask_layer_resource"] = resource(target / "instances.json")
             meta["confidence_resource"] = resource(target / "confidence.fits", format="fits")
             panel["segmentation"] = resource(target / "mask_union.fits", format="fits")
-        metadata = target / "viewer.json"
+        metadata = target / ("viewer.pending.json" if pending else "viewer.json")
         if not metadata.exists() or json.loads(metadata.read_text()) != meta:
             atomic_json(metadata, meta)
         panel["metadata"] = resource(metadata)
@@ -567,6 +583,7 @@ def publish(base, tasks, checkpoint_map, product, *, epoch=21, comparisons_only=
         return source != "original", arm
     for entry in entries.values():
         entry["bands"] = [b for b in entry["bands"] if entry["groups_data"][b]["panels"]]
+        entry["groups"] = list(entry["bands"])
         entry["groups_data"] = {b: entry["groups_data"][b] for b in entry["bands"]}
         entry["models"] = dict(sorted(entry["models"].items(), key=lambda item: by_input(item[0])))
         for band in entry["groups_data"].values():
@@ -575,7 +592,8 @@ def publish(base, tasks, checkpoint_map, product, *, epoch=21, comparisons_only=
     doc["default_experiment"] = "compare-" + base["default_experiment"] if base["default_experiment"] in entries else next(iter(doc["experiments"]))["id"]
     catalog_key = signature(dict(targets=[str(t["target"]) for t in tasks], heading=heading,
                                  labels=[(key, label) for key, (_, label, _) in checkpoint_map.items()],
-                                 comparisons_only=comparisons_only))
+                                 comparisons_only=comparisons_only, scoped_catalog_version=2,
+                                 pending=sorted(str(path) for path in pending_targets)))
     catalog_path = product / "catalogs" / (catalog_key + ".json")
     atomic_json(catalog_path, doc)
     return catalog_path
@@ -683,7 +701,8 @@ def main():
     selections.add_argument("--experiments", nargs="*", choices=tuple(CHECKPOINTS), help="Legacy epoch-21 presets")
     selections.add_argument("--runs", nargs="+", choices=tuple(RUNS), help="Run aliases, displayed in argument order")
     parser.add_argument("--epoch", type=int,
-                        help="Completed epoch (1-based). Defaults to 21 for --runs, otherwise read from the supplied checkpoints.")
+                        help="Require the same completed epoch (1-based) for every column. For mixed epochs, "
+                             "omit this option and supply each model with --checkpoint. Run presets default to 21.")
     parser.add_argument("--allow-missing-epoch", action="store_true", help="Show unavailable weights as an unscored panel")
     parser.add_argument("--tile", action="append", help="Repeat an exact tile ID from --list-tiles")
     parser.add_argument("--band", action="append", help="Repeat a filter such as F115W")
